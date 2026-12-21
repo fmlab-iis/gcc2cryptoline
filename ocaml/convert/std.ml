@@ -390,6 +390,26 @@ let convert_offset (_ctx : context_t) (off : GimpleAst.offset_t) =
   | Const z -> z
   | _ -> failwith (Printf.sprintf "Failed to convert the offset %s" (GimpleUtils.string_of_offset off))
 
+(* A memory access of type t (or, if t is Void, of the type pointed to by loc.lty) must have the size of the cell it
+   accesses and start at a byte offset that is a multiple of that size: an access to several cells or to a part of a
+   cell is not supported *)
+let check_memory_access_size (o : GimpleAst.operand_t) (t : GimpleAst.type_t) (loc : GimpleAst.loc_t) (vk : var_kind) : unit =
+  let access_t_opt =
+    match t, loc.lty with
+    | Void, Void -> None
+    | Void, lty -> Some (convert_gtype lty)
+    | _, _ -> Some (convert_gtype t) in
+  let cell_t = convert_gtype vk.gbase.vty in
+  let cell_bytes = (size_of_typ cell_t + 7) / 8 in
+  match access_t_opt with
+  | Some access_t when size_of_typ access_t <> size_of_typ cell_t ->
+     raise (Unsupported (Printf.sprintf "Memory access of %d bits to a cell of %d bits is not supported: %s"
+                           (size_of_typ access_t) (size_of_typ cell_t) (GimpleUtils.string_of_operand o)))
+  | _ when vk.goffset mod cell_bytes <> 0 ->
+     raise (Unsupported (Printf.sprintf "Memory access at byte offset %d to cells of %d bytes is not supported: %s"
+                           vk.goffset cell_bytes (GimpleUtils.string_of_operand o)))
+  | _ -> ()
+
 let rec convert_operand (ctx : context_t) (o : GimpleAst.operand_t) (cl_t_opt : Cryptoline.typ option) : op_kind =
   match o with
   | Var vname -> OPVarKind (ctx_find_gvar_or_fail vname ctx)
@@ -399,10 +419,12 @@ let rec convert_operand (ctx : context_t) (o : GimpleAst.operand_t) (cl_t_opt : 
                   | Some cl_t -> OPConst (cl_t, zn) in
                 opk
   | Deref o' -> OPVarKind (ctx_deref_operand (fun ctx o -> convert_operand ctx o cl_t_opt) o' ctx)
-  | Mem (_, loc) -> OPVarKind (ctx_memory_operand ctx
-                                 (convert_operand ctx loc.lop
-                                    (Some (convert_gtype loc.lty)))
-                                 (convert_offset ctx loc.loffset))
+  | Mem (t, loc) -> let vk = ctx_memory_operand ctx
+                               (convert_operand ctx loc.lop
+                                  (Some (convert_gtype loc.lty)))
+                               (convert_offset ctx loc.loffset) in
+                    let _ = check_memory_access_size o t loc vk in
+                    OPVarKind vk
   | _ -> failwith(Printf.sprintf "Failed to convert the operand %s" (GimpleUtils.string_of_operand o))
 
 let convert_operand_lv (ctx : context_t) (o : GimpleAst.operand_t) : op_kind =
