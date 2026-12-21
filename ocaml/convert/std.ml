@@ -458,6 +458,10 @@ let is_memory_operand (o : GimpleAst.operand_t) : bool =
 let convert_instr_assign (ctx : context_t) (r : GimpleAst.operand_t) (t : GimpleAst.type_t) (a : GimpleAst.operand_t) : Cryptoline.instr list =
   let _ = debug (Printf.sprintf "- r opkind %s" (gimple_string_of_operand_constr r)) in
   let _ = debug (Printf.sprintf "- a opkind %s" (gimple_string_of_operand_constr a)) in
+  (* Assign memory to memory: a copy of an aggregate, for example a structure, is not supported *)
+  let _ = if is_memory_operand r && is_memory_operand a
+          then raise (Unsupported (Printf.sprintf "Unsupported aggregate assignment: %s = %s"
+                                     (GimpleUtils.string_of_operand r) (GimpleUtils.string_of_operand a))) in
   let cl_t = convert_gtype t in
   let ropk = convert_operand_lv ctx r in
   let aopk = convert_operand_rv ctx a (Some cl_t) in
