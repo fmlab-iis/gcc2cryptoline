@@ -1196,7 +1196,16 @@ std::string pass_cryptoline::parse_lshift(tree lhs, tree op0, tree op1) {
     output << fmt::format("{}split tmp1 tmp2 {} {};", get_signed_flag(lhs),
                           pop0.str(), lhs_size - shift_value)
            << endl;
-    output << fmt::format("shl {} tmp2 {};", plhs.str(), shift_value) << endl;
+    if (is_expr_unsigned(lhs)) {
+      output << fmt::format("shl {} tmp2 {};", plhs.str(), shift_value) << endl;
+    } else {
+      /* the low half of ssplit is unsigned: shift it, then convert to the
+         signed type */
+      output << fmt::format("shl tmp_shl tmp2 {};", shift_value) << endl;
+      output << fmt::format("vpc {}@{} tmp_shl;", plhs.str(),
+                            generate_cryptoline_type(lhs))
+             << endl;
+    }
     output << "/* TODO: check tmp1 heuristic */" << endl;
     output << fmt::format("assert true && tmp1 = 0@{};", lhs_size) << endl;
     output << "assume tmp1 = 0 && true;" << endl;
