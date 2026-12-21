@@ -233,15 +233,20 @@ instr_asm_args:
 | instr_asm_arg COMMA instr_asm_args          { $1::$3 }
 ;
 
+instr_asm:
+| ASM                                     { () }
+| ASM VOLATILE                            { () }
+;
+
 instr:
 | COMMENT                                 { Comment (remove_comment_prefix $1) }
-| ASM LPAREN STRING RPAREN SEMICOLON
+| instr_asm LPAREN STRING RPAREN SEMICOLON
                                           { Asm ($3, [], [], None) }
-| ASM LPAREN STRING COLON instr_asm_args RPAREN SEMICOLON
+| instr_asm LPAREN STRING COLON instr_asm_args RPAREN SEMICOLON
                                           { Asm ($3, $5, [], None) }
-| ASM LPAREN STRING COLON instr_asm_args COLON instr_asm_args RPAREN SEMICOLON
+| instr_asm LPAREN STRING COLON instr_asm_args COLON instr_asm_args RPAREN SEMICOLON
                                           { Asm ($3, $5, $7, None) }
-| ASM LPAREN STRING COLON instr_asm_args COLON instr_asm_args COLON STRING RPAREN SEMICOLON
+| instr_asm LPAREN STRING COLON instr_asm_args COLON instr_asm_args COLON STRING RPAREN SEMICOLON
                                           { Asm ($3, $5, $7, Some $9) }
 | op VEQOP LBRACK CLOBBER_EOS RBRACK SEMICOLON
                                           { Nop }

@@ -19,6 +19,7 @@
               "struct"                     , STRUCT;
               "const"                      , CONST;
               "volatile"                   , VOLATILE;
+              "__volatile__"               , VOLATILE;
               "register"                   , REGISTER;
               "static"                     , STATIC;
               "signed"                     , SIGNED;

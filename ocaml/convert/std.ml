@@ -683,6 +683,17 @@ let convert_cond_rng (ctx : context_t) (c : cond_t) (cl_t_opt : Cryptoline.typ o
                    let e2 = rexp_of_atom (clatom_of_op_kind (convert_operand ctx o2 cl_t_opt)) in
                    (if signed then rsle else rule) (size_of_rexp e1) e1 e2
 
+(* Whether o1 and o2 are variables of the same type: both pointers or both not, of the same width and signedness *)
+let same_var_type (ctx : context_t) (o1 : GimpleAst.operand_t) (o2 : GimpleAst.operand_t) : bool =
+  match o1, o2 with
+  | Var vn1, Var vn2 ->
+     (try
+        let vk1 = ctx_find_gvar vn1 ctx in
+        let vk2 = ctx_find_gvar vn2 ctx in
+        vk1.is_pointer = vk2.is_pointer && convert_gtype vk1.gbase.vty = convert_gtype vk2.gbase.vty
+      with Not_found | Unsupported _ -> false)
+  | _ -> false
+
 let convert_instr (ctx : context_t) (ginstr : GimpleAst.instr_t) : trace list =
   let _ = debug (Printf.sprintf "Instr: %s" (GimpleUtils.string_of_instr ginstr)) in
   let unsupport title = raise (Unsupported (Printf.sprintf "Unsupported instruction conversion: [%s] %s" title (GimpleUtils.string_of_instr ginstr))) in
@@ -690,6 +701,9 @@ let convert_instr (ctx : context_t) (ginstr : GimpleAst.instr_t) : trace list =
   | Nop -> []
   | Comment _ -> []
   | Label _ -> []
+  (* An empty asm whose only output is tied to its only input of the same type, for example a value barrier, is an
+     assignment *)
+  | Asm ("", [(_, r)], [("0", a)], None) when same_var_type ctx r a -> [ (convert_instr_assign ctx r Void a, None) ]
   | Asm _ -> unsupport "ASM"
   | Assign (r, Void, Neg a) -> [ (convert_instr_neg ctx r a, None) ]
   | Assign (r, t, a) -> [ (convert_instr_assign ctx r t a, None) ]
