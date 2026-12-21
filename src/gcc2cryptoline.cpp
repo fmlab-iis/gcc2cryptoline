@@ -542,6 +542,33 @@ void pass_cryptoline::parse_stmt(gimple* stmt)
             }
             break;
         }
+        case GIMPLE_ASM: {
+            gasm* asm_stmt = as_a<gasm*>(stmt);
+            /* asm("" : "+r"(x)) is the identity: "=r" x_out : "0" x_in, with
+               x_out and x_in of the same type */
+            bool is_identity = false;
+            if (gimple_asm_string(asm_stmt)[0] == '\0'
+                && gimple_asm_noutputs(asm_stmt) == 1
+                && gimple_asm_ninputs(asm_stmt) == 1
+                && gimple_asm_nclobbers(asm_stmt) == 0
+                && gimple_asm_nlabels(asm_stmt) == 0) {
+                tree out_op = gimple_asm_output_op(asm_stmt, 0);
+                tree in_op = gimple_asm_input_op(asm_stmt, 0);
+                const char* constraint
+                    = TREE_STRING_POINTER(TREE_VALUE(TREE_PURPOSE(in_op)));
+                is_identity = strcmp(constraint, "0") == 0
+                    && types_compatible_p(TREE_TYPE(TREE_VALUE(out_op)),
+                                          TREE_TYPE(TREE_VALUE(in_op)));
+            }
+            if (is_identity) {
+                RESULT << generate_mov(
+                    TREE_VALUE(gimple_asm_output_op(asm_stmt, 0)),
+                    TREE_VALUE(gimple_asm_input_op(asm_stmt, 0)));
+            } else {
+                RESULT << "/* TODO: Skip translation for inline asm */" << endl;
+            }
+            break;
+        }
         case GIMPLE_GOTO: {
             DEBUG << "/* GIMPLE GOTO */" << endl;
             break;
