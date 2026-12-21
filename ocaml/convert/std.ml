@@ -488,6 +488,9 @@ let convert_instr_sub (ctx : context_t) (r : GimpleAst.operand_t) (a1 : GimpleAs
      let cl_r = clvar_of_op_kind ropk in
      [ Isub (cl_r, cl_a1, cl_a2) ]
 
+let convert_instr_neg (ctx : context_t) (r : GimpleAst.operand_t) (a : GimpleAst.operand_t) : Cryptoline.instr list =
+  convert_instr_sub ctx r (GimpleAst.Const Z.zero) a
+
 let convert_instr_ternary f ctx r a1 a2 a3 =
   let cl_t_opt = first_operand_type ctx [ a1; a2; a3; r ] in
   let ropk = convert_operand_lv ctx r in
@@ -674,6 +677,7 @@ let convert_instr (ctx : context_t) (ginstr : GimpleAst.instr_t) : trace list =
   | Comment _ -> []
   | Label _ -> []
   | Asm _ -> unsupport "ASM"
+  | Assign (r, Void, Neg a) -> [ (convert_instr_neg ctx r a, None) ]
   | Assign (r, t, a) -> [ (convert_instr_assign ctx r t a, None) ]
   | VAssign _  -> unsupport "VAssign"
   | Add (r, a1, a2) -> [ (convert_instr_add ctx r a1 a2, None) ]
