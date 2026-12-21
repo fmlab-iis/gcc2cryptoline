@@ -439,7 +439,7 @@ void pass_cryptoline::parse_stmt(gimple* stmt)
                 }
                 case BIT_XOR_EXPR: {
                     DEBUG << "BIT_XOR_EXPR" << endl;
-                    RESULT << "/* TODO: Skip translation for bit xor */" << endl;
+                    RESULT << generate_binary_expr(BIT_XOR_EXPR, lhs, op0, op1);
                     break;
                 }
                 case LT_EXPR: {
@@ -1018,12 +1018,17 @@ string pass_cryptoline::generate_binary_expr(tree_code expr_code, tree lhs,
     instr = "and";
     break;
   }
+  case BIT_XOR_EXPR: {
+    instr = "xor";
+    break;
+  }
   }
   parsed_object plhs, pop0, pop1;
   plhs = parse_expr_raw(lhs);
-  if (instr == "or" || instr == "and") {
+  if (instr == "or" || instr == "and" || instr == "xor") {
     output << fmt::format(
-                  "/* TODO: Bitwise And/Or , may need assert and assume */")
+                  "/* TODO: Bitwise {} , may need assert and assume */",
+                  instr == "xor" ? "Xor" : "And/Or")
            << endl;
     instr = instr + " " + generate_cryptoline_type(lhs);
   }
