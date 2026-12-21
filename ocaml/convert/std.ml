@@ -68,6 +68,8 @@ let size_of_gtype (t : GimpleAst.type_t) : int =
     | Ulong -> size_of_long !data_model
     | Llong -> size_of_long_long !data_model
     | Ullong -> size_of_long_long !data_model
+    | Sword w -> w
+    | Uword w -> w
     | Sizetype -> helper nested gsizetype
     | Const t' -> helper nested t'
     | Pointer t' -> if nested then raise (Unsupported ("Nested pointer types are not supported"))
@@ -93,6 +95,8 @@ let convert_gtype (t : GimpleAst.type_t) : Cryptoline.typ =
     | Ulong -> uint_t (size_of_long !data_model)
     | Llong -> int_t (size_of_long_long !data_model)
     | Ullong -> uint_t (size_of_long_long !data_model)
+    | Sword w -> int_t w
+    | Uword w -> uint_t w
     | Sizetype -> helper nested gsizetype
     | Const t' -> helper nested t'
     | Pointer t' -> if nested then raise (Unsupported ("Nested pointer types are not supported"))
