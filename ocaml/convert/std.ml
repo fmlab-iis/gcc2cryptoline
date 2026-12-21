@@ -427,6 +427,12 @@ let rec gimple_string_of_operand_constr (o : GimpleAst.operand_t) : string =
   | Mem (_, _) -> "mem"
   | Ops os -> Printf.sprintf "ops (%s)" (String.concat ", " (List.map gimple_string_of_operand_constr os))
 
+(* Deref and Mem operands are memory cells *)
+let is_memory_operand (o : GimpleAst.operand_t) : bool =
+  match o with
+  | Deref _ | Mem _ -> true
+  | _ -> false
+
 let convert_instr_assign (ctx : context_t) (r : GimpleAst.operand_t) (t : GimpleAst.type_t) (a : GimpleAst.operand_t) : Cryptoline.instr list =
   let _ = debug (Printf.sprintf "- r opkind %s" (gimple_string_of_operand_constr r)) in
   let _ = debug (Printf.sprintf "- a opkind %s" (gimple_string_of_operand_constr a)) in
@@ -438,8 +444,8 @@ let convert_instr_assign (ctx : context_t) (r : GimpleAst.operand_t) (t : Gimple
   | OPVarKind rk, OPVarKind ak when rk.is_pointer && ak.is_pointer ->
      let _ = copy_pointer_info ak rk in
      []
-  (* Assign constant to variable: use variable type as constant type (constant range is not checked) *)
-  | OPVarKind rk, OPConst (_, n) when not rk.is_pointer ->
+  (* Assign constant to variable or memory cell: use variable or cell type as constant type (constant range is not checked) *)
+  | OPVarKind rk, OPConst (_, n) when not rk.is_pointer || is_memory_operand r ->
      let cl_r = clvar_of_var_kind rk in
      let cl_a = Aconst (cl_r.vtyp, n) in
      [ Imov (cl_r, cl_a) ]
