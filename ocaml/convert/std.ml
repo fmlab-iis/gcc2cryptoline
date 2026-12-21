@@ -890,6 +890,12 @@ let convert_function (ctx : context_t) (gfun : GimpleAst.function_t) : Cryptolin
       let ctx = copy_context ctx in
       let gformals_rev = List.rev_map (fun p -> { vty = p.pty; vname = p.pname }) gfun.params in
       let glocals = gfun.vars in
+      (* Variables are identified by their names without SSA indices: a local with the name of a parameter would
+         replace the parameter *)
+      let _ = List.iter (fun (gv : GimpleAst.var_t) ->
+                  if List.exists (fun (gp : GimpleAst.var_t) -> fst (dessa_gvar gp.vname) = fst (dessa_gvar gv.vname)) gformals_rev
+                  then raise (Unsupported (Printf.sprintf "Local variable %s has the same name as a parameter" gv.vname))
+                ) glocals in
       let vm = build_var_map (List.rev_append gformals_rev glocals) in
       let _ = ctx.ctx_fun_rettyp <- Some gfun.fty in
       let _ = ctx.ctx_vars <- vm in
