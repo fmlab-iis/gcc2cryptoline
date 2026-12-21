@@ -568,8 +568,16 @@ let convert_instr_lt (ctx : context_t) (r : GimpleAst.operand_t) (a1 : GimpleAst
 let convert_instr_lshift (ctx : context_t) (r : GimpleAst.operand_t) (a1 : GimpleAst.operand_t) (a2 : GimpleAst.operand_t) : Cryptoline.instr list =
   convert_instr_binary (fun r a1 a2 -> [ Ishl (r, a1, a2) ]) ctx r a1 a2
 
+(* Shifting right by a constant discards the shifted-out bits: use split with a fresh variable for the low bits,
+   as shr requires the shifted-out bits to be 0. split extends the high bits according to the type of a1, so a
+   signed a1 is shifted arithmetically (ssplit). *)
 let convert_instr_rshift (ctx : context_t) (r : GimpleAst.operand_t) (a1 : GimpleAst.operand_t) (a2 : GimpleAst.operand_t) : Cryptoline.instr list =
-  convert_instr_binary (fun r a1 a2 -> [ Ishr (r, a1, a2) ]) ctx r a1 a2
+  convert_instr_binary (fun r a1 a2 ->
+      match a2 with
+      | Aconst (_, n) when Z.gt n Z.zero && Z.lt n (Z.of_int (size_of_typ (typ_of_atom a1))) ->
+         let tmp_l = mkvar (get_tmp_name()) (typ_to_unsigned (typ_of_atom a1)) in
+         [ Isplit (r, tmp_l, a1, n) ]
+      | _ -> [ Ishr (r, a1, a2) ]) ctx r a1 a2
 
 let convert_instr_call (ctx : context_t) (r_opt : operand_t option) (fn : string) (actuals : operand_t list) : Cryptoline.instr list =
   let _ = print_endline (Printf.sprintf "Has function %s: %b" fn (ctx_has_gfun fn ctx)) in
